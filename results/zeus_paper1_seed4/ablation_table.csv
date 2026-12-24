@@ -1,0 +1,7 @@
+ablation_key,ablation,delta_m_per_10,checkpoint_pass_rate
+bloom_bandit,BloomBandit (ours),0.018200109708957083,0.33360000000000023
+no_forgetting_decay,w/o forgetting decay,0.01825429405965451,0.33380000000000043
+no_focus_gate,w/o focus gate,0.01810509255890693,0.33034999999999987
+no_gp_crl,w/o GP-CRL,0.020680099973720896,0.36615
+no_transition_statistics,w/o transition statistics,0.021135709136313664,0.3622999999999996
+global_only,w/o scope hierarchy (global only),0.017935423890282194,0.3261999999999997
