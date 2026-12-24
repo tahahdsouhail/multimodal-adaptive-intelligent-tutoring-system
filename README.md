@@ -1,66 +1,51 @@
-# ZEUS 6.1 · Adaptive tutoring and learner simulation
+# Multimodal Adaptive Intelligent Tutoring System
 
-**Taha Souhail Haddaoui** · Master’s project · Automation and Industrial Computing · USTO-MB
+**Master’s thesis · USTO-MB · Automation and Industrial Computing**
 
-How should a tutor choose the next cognitive task? ZEUS tracks a learner’s progress and uses that state to select a level of difficulty. The archived simulations expose a useful trade-off. Across five seeds, one fixed policy had the highest checkpoint pass rate, while another had the highest simulated mastery gain.
+I built a tutor that can change **how it explains a concept** as well as **which task it gives next**. The design connects facial movement, the learner’s answers, a history of concept mastery and the structure of the course. The engineering question was how to let a fleeting cue influence a lesson without treating it as proof of understanding.
 
-[Transition policy](src/bloom_policy_6_1.py#L147) · [Learner model](src/knowledge_tracing_6_1.py#L52) · [Synthetic benchmark](src/sle_runner_6_1.py#L1086) · [Recorded results](results/)
+![Fourier analysis curriculum showing concepts and their connections](figures/map.png)
 
-![Original ZEUS diagram showing the sequence of one tutoring turn from input through assessment, planning, response and knowledge tracing](figures/end%20to%20end%20tutor%20turn%20sequence.png)
+*My Fourier analysis curriculum view. Follow the Fourier transform node toward convolution, sampling and inverse transforms.* [Open the curriculum panel](figures/conceptmap.png)
 
-*This diagram shows the full thesis prototype. The repository focuses on the policy, learner model and simulation code. The interactive server, language model, course library and personal profiles are outside this release.*
+## Follow one decision through the code
 
-## What the recorded runs show
+Suppose a learner pauses over a Fourier transform problem. A pause alone cannot tell the tutor what went wrong. The following paths show the behaviour encoded in the prototype.
 
-The archived simulated learner environment compares five approaches. Each method has 1,000 simulated trajectories per seed, with 80 turns per trajectory. The table shows the mean checkpoint pass rate recorded in each original CSV. Each heading opens the corresponding file.
+1. **Measure change relative to the learner.** The [vision module](src/lyssa_6_1.py#L115) uses OpenCV and MediaPipe Face Mesh. It derives 30 movement channels, including brow motion, eye opening and a blink proxy. An [adaptive baseline](src/lyssa_6_1.py#L368) gives changes a personal reference.
+2. **Check whether a signal persists.** The module scores ten weighted expression profiles and [checks stability over time](src/lyssa_6_1.py#L611-L712). Three profiles have explicit mappings to teaching signals. The other scores do not each trigger a teaching action.
+3. **Change an upcoming turn.** The [session bridge](src/kindergarden_6_1.py#L1742-L1766) receives events from the camera process. The [turn handler](src/kindergarden_6_1.py#L3438-L3451) applies the pending requests before calling the tutor.
+4. **Update the learner model.** The [assessment module](src/assessment_6_1.py) grades answers. [Bayesian knowledge tracing](src/knowledge_tracing_6_1.py#L52) maintains concept-level estimates. The [task policy](src/bloom_policy_6_1.py#L118-L145) considers readiness and difficulty, while the [sequence planner](src/bloom_sequence_planner_6_1.py) organises subsequent tasks.
 
-| Policy | [Seed 0](results/zeus_paper1_seed0/main_table.csv) | [Seed 1](results/zeus_paper1_seed1/main_table.csv) | [Seed 2](results/zeus_paper1_seed2/main_table.csv) | [Seed 3](results/zeus_paper1_seed3/main_table.csv) | [Seed 4](results/zeus_paper1_seed4/main_table.csv) |
-|---|---:|---:|---:|---:|---:|
-| Fixed low | 39.495% | 38.060% | 38.790% | 38.785% | 37.445% |
-| Fixed high | **41.225%** | **41.250%** | **40.400%** | **40.860%** | **39.235%** |
-| Mastery threshold | 34.735% | 33.845% | 34.055% | 34.100% | 32.860% |
-| Uniform bandit | 26.450% | 28.730% | 26.210% | 26.190% | 25.535% |
-| BloomBandit | 33.645% | 33.675% | 32.475% | 33.225% | 32.260% |
+| Sustained cue in the code | Effect on the lesson |
+| --- | --- |
+| Possible confusion | Request a clearer, easier explanation for the next two turns. |
+| Possible difficulty progressing | Request three turns of clarification and set a difficulty flag on the active concept. The policy can then choose a simpler task. |
+| Positive expression | Set a positive feedback signal. The answer still goes through assessment. |
 
-**The choice of metric changes the ranking.** For seed 0, fixed high achieved 41.225% checkpoint passes and 0.01871 simulated mastery gain per ten turns. Fixed low achieved 39.495% and 0.02650 respectively. The adaptive bandit beat the uniform bandit on checkpoint passes in all five batches, but both fixed policies scored higher.
+These are heuristic interpretations of facial movement. A learner’s expression is ambiguous, and the prototype does not establish their emotional state or educational outcomes.
 
-The simulator defines how difficulty, prior mastery and other state variables influence [checkpoint outcomes](src/sle_runner_6_1.py#L502-L522). The results describe those assumptions. They provide no estimate of learning gains for students.
+## From source material to a lesson
 
-<details>
-<summary><strong>Follow a result from the summary to individual trajectories</strong></summary>
+I built two companion pipelines. [Knowledge graph extraction](https://github.com/tahahdsouhail/knowledge-graph-extraction) connects concepts and preserves relation labels. [Worked-example extraction](https://github.com/tahahdsouhail/worked-example-extraction) links problems, solutions and practice items to concepts and sources. The [knowledge provider](src/kg_provider_6_1.py#L177) reads these materials. [Spaced repetition](src/spaced_repetition_6_1.py) and the [curriculum scheduler](src/curriculum_scheduler_6_1.py) address what to revisit across sessions.
 
-Open the [seed 0 main table](results/zeus_paper1_seed0/main_table.csv) and find the row with method key `bloom_bandit`. Its [raw JSON](results/zeus_paper1_seed0/raw/main_bloom_bandit.json) includes the simulation configuration, curriculum graph, method, summary, trajectory records and selected turns.
+## System architecture
 
-The [fixed-high file](results/zeus_paper1_seed0/raw/main_bloom_fixed_high.json) has the same layout. Compare the `checkpoint_pass_rate` and `delta_m_per_10` fields within `trajectory_rows`. The accompanying CSVs preserve [ablation](results/zeus_paper1_seed0/ablation_table.csv), [sensitivity](results/zeus_paper1_seed0/sensitivity_table.csv) and [convergence](results/zeus_paper1_seed0/convergence.csv) exports. Raw JSON files are included for the main comparison only.
+[![Original decision flow from assessment to next activity](figures/Runtime%20Organigram%20%28Decision%20Authority%29.png)](figures/Runtime%20Organigram%20%28Decision%20Authority%29.png)
 
-</details>
+[Follow the main tutoring turn](src/thronglet_6_1.py#L6770) · [Inspect teaching strategies](src/tutor_strategy_core_6_1.py) · [See the session and memory diagram](figures/persistance%20model.png)
 
-## Where the decisions happen
+## Reading the implementation
 
-| Research question | Original source |
-|---|---|
-| How does the policy weigh a task level against the transition from the previous level? | [BanditBloomPolicy](src/bloom_policy_6_1.py#L147) and [BloomBanditAgent](src/sle_runner_6_1.py#L801) |
-| What information does the learner model retain? | [ConceptTraceState](src/knowledge_tracing_6_1.py#L24) and [KnowledgeTracer61](src/knowledge_tracing_6_1.py#L52) |
-| How can a proposed sequence advance or be reconsidered? | [Sequence planner](src/bloom_sequence_planner_6_1.py#L93) and [executor](src/bloom_sequence_planner_6_1.py#L266) |
-| How are methods compared under a simulated curriculum? | [Main comparison](src/paper_eval_zeus1.py#L113) and [environment](src/sle_runner_6_1.py#L1086) |
+This is a source collection from the thesis prototype. Start with the linked modules and diagrams. Two read-only inspection commands print the channel definitions and profile weights without opening a camera.
 
-## Two evaluation paths
+    python src/lyssa_6_1.py --print-channels
+    python src/lyssa_6_1.py --print-weights
 
-The original scripts use local imports. Keep the contents of [src](src/) together and use Python 3.10 or newer. Both entry points expose their original options with `--help`. Use a fresh output directory for new runs and preserve the saved [results](results/).
+The complete desktop application depends on additional local modules, model services and course packs. The vision path requires a MediaPipe installation that exposes the Face Mesh solutions API. The session launcher can activate a camera. Review its configuration before use and obtain consent from anyone in view.
 
-**1. Historical simulated learner environment.** The [table exporter](src/paper_eval_zeus1.py) uses [sle_runner_6_1.py](src/sle_runner_6_1.py). It needs PyTorch because the runner imports the decision module. The `main` task selects the five policies above. The trajectory, turn and seed options determine the run size.
+The release excludes personal learner profiles, camera recordings, conversations and course PDFs. The source files and original diagrams retain their internal identifiers.
 
-The stored records and current source have different defaults. For example, the [archived seed 0 configuration](results/zeus_paper1_seed0/raw/main_bloom_bandit.json) uses an exploration parameter of 0.29 and transition weight of 0.60. The [current configuration](src/sle_runner_6_1.py#L105-L133) uses 0.18 and 0.40. The archived numbers should be read directly from the supplied results. Running today’s defaults may produce different values.
+---
 
-**2. Standalone sequencing experiment.** The [second evaluator](src/eval_bloombandit_paper.py) uses the Python standard library and the included policy, contracts and reward modules. It has its own [selector](src/eval_bloombandit_paper.py#L333) and [episode loop](src/eval_bloombandit_paper.py#L987). Its output is separate from the historical tables above.
-
-For this second evaluator, choose an explicit population such as `fast`, or choose `all` to run the four defined populations. The default `mixed` setting samples a [specific population for each episode](src/eval_bloombandit_paper.py#L579-L584). The [summary filter](src/eval_bloombandit_paper.py#L1222-L1229) can then return an empty group for the requested label. Check episode counts before interpreting any aggregate.
-
-## Other components of the thesis
-
-The [architecture overview](figures/high%20level%20architecture.png), [decision flow](figures/Runtime%20Organigram%20%28Decision%20Authority%29.png) and [persistence diagram](figures/persistance%20model.png) show how the surrounding system connects. Two additional research components are included for code inspection.
-
-- The [Gaussian process models](src/gp_models_6_1.py) and [policy](src/gp_policy_6_1.py) use PyTorch and GPyTorch to model uncertain outcomes.
-- The [video feature module](src/lyssa_6_1.py) includes a [running baseline](src/lyssa_6_1.py#L368) and an optional webcam demonstration using NumPy, OpenCV and MediaPipe. No camera data is included or needed for the synthetic benchmarks.
-
-I designed and integrated the tutoring prototype and performed its functional testing. Development included AI assistance, including simulator code. The original application was tested by its developer. No human-study results or validated cognitive-state measurements are claimed here.
+[Taha Souhail Haddaoui](https://github.com/tahahdsouhail) · [Research portfolio](https://tahahdsouhail.github.io/research/#tutoring) · [Academic CV](https://tahahdsouhail.github.io/research/Haddaoui_Research_CV.pdf)
