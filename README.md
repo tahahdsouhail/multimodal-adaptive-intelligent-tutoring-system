@@ -35,6 +35,18 @@ I built two companion pipelines. [Knowledge graph extraction](https://github.com
 
 [Follow the main tutoring turn](src/thronglet_6_1.py#L6770) · [Inspect teaching strategies](src/tutor_strategy_core_6_1.py) · [See the session and memory diagram](figures/persistance%20model.png)
 
+## How should the tutor choose between two kinds of help?
+
+I built a [separate learning-cycle prototype](learning-cycle/) to make the choice inspectable. The tutor can offer a prerequisite refresher, work through an example, leave a step for the learner to finish or ask the learner to explain the idea back.
+
+1. **Locate the gap.** Define the learning objective and compare a baseline answer with its target. Use concept dependencies to identify a prerequisite that may need attention.
+2. **Choose a teaching strategy.** Rank the recommended interventions using the learner’s preferences, gap severity and the strength of prior evidence about each strategy. Store the candidate scores and reasons alongside the selection.
+3. **Check understanding.** Use a matched follow-up question on the same concept. Keep the response, update the learner model and schedule review.
+
+The [source tree](learning-cycle/src/) separates assessment, intervention selection, knowledge representation and observation. The [tests](learning-cycle/tests/test_core.py) cover mastery updates, spaced review, event storage, intervention scoring and a complete lesson cycle. From the learning-cycle directory, run the tests with Python 3.10 or later. They use temporary storage and require no camera.
+
+    python -B -m unittest discover -s tests
+
 ## Reading the implementation
 
 This is a source collection from the thesis prototype. Start with the linked modules and diagrams. Two read-only inspection commands print the channel definitions and profile weights without opening a camera.
